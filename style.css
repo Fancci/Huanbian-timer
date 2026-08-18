@@ -121,6 +121,13 @@ input, textarea, select { font-family: inherit; }
 .card-hint { color: var(--muted); font-size: 12px; }
 
 /* 队伍介绍 */
+.topic-box {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .team-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -435,6 +442,36 @@ input, textarea, select { font-family: inherit; }
   gap: 14px;
 }
 
+/* 辩题信息栏 */
+.topic-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.topic-tag {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--pro);
+  padding: 2px 9px;
+  border-radius: 6px;
+  letter-spacing: 1px;
+}
+.topic-text {
+  color: var(--ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* 当前环节徽章 */
 .seg-badge {
   display: flex;
@@ -641,9 +678,11 @@ input, textarea, select { font-family: inherit; }
 }
 .ctl-big:hover { background: var(--pro-deep); border-color: var(--pro-deep); }
 
-.ctl-big .icon-play { display: none; }
-.ctl-big.running .icon-play { display: block; }
-.ctl-big.running .icon-pause { display: none; }
+/* 中央按钮图标：运行时显示暂停（竖杠），暂停时显示播放（三角） */
+.ctl-big .icon-play { display: block; }
+.ctl-big .icon-pause { display: none; }
+.ctl-big.running .icon-play { display: none; }
+.ctl-big.running .icon-pause { display: block; }
 
 /* 环节列表 */
 .seg-strip {
@@ -661,43 +700,19 @@ input, textarea, select { font-family: inherit; }
   border-radius: 999px;
   background: #fff;
   display: flex;
-  align-items: stretch;
-  overflow: hidden;
-  transition: all .15s;
-}
-.seg-pill:hover { border-color: var(--muted); }
-
-.pill-main {
-  border: none;
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 8px 7px 14px;
-  cursor: pointer;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  transition: all .15s;
+  cursor: default;
+  user-select: none;
 }
 
-.pill-pause {
-  border: none;
-  border-left: 1px solid var(--line);
-  background: transparent;
-  color: var(--muted);
-  width: 32px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background .15s, color .15s;
-}
-.pill-pause:hover { background: var(--pro-soft); color: var(--pro); }
-.pill-pause.running { color: var(--con); background: var(--con-soft); }
-.pill-pause svg { width: 14px; height: 14px; display: block; }
-
-.seg-pill .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.seg-pill .pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
 .seg-pill.pro .pill-dot { background: var(--pro); }
 .seg-pill.con .pill-dot { background: var(--con); }
 .seg-pill.both .pill-dot { background: #6B4E8E; }
@@ -707,18 +722,21 @@ input, textarea, select { font-family: inherit; }
 .seg-pill.current {
   border-color: var(--pro);
   background: var(--pro-soft);
+  color: var(--pro-deep);
 }
-.seg-pill.current .pill-main { color: var(--pro-deep); }
 .seg-pill.current[data-tone="con"] {
   border-color: var(--con);
   background: var(--con-soft);
+  color: var(--con-deep);
 }
-.seg-pill.current[data-tone="con"] .pill-main { color: var(--con-deep); }
 .seg-pill.current[data-tone="neutral"] {
   border-color: var(--ink);
   background: #F3EDE4;
+  color: var(--ink);
 }
-.seg-pill.current[data-tone="neutral"] .pill-main { color: var(--ink); }
+
+/* 已完成环节淡化 */
+.seg-pill.done { opacity: 0.45; }
 
 /* ============================================================
    编辑弹窗

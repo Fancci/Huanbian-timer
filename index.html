@@ -32,6 +32,10 @@
           <h2 id="team-title">队伍介绍</h2>
           <span class="card-hint">保存后计时台顶部常驻显示</span>
         </div>
+        <div class="topic-box">
+          <label class="team-label" for="topic-input">辩题</label>
+          <input class="team-name" id="topic-input" type="text" maxlength="80" placeholder="例如：人工智能的发展利大于弊还是弊大于利">
+        </div>
         <div class="team-grid">
           <div class="team-box pro">
             <label class="team-label" for="pro-name">正方队名</label>
@@ -129,6 +133,12 @@
     </header>
 
     <main class="timer-main">
+      <!-- 辩题信息 -->
+      <div class="topic-bar" id="topic-bar" hidden>
+        <span class="topic-tag">辩题</span>
+        <span class="topic-text" id="topic-text"></span>
+      </div>
+
       <!-- 当前环节徽章 -->
       <div class="seg-badge" id="seg-badge">
         <span class="seg-badge-name" id="seg-name">—</span>

@@ -101,7 +101,7 @@ function vibrate() {
 /* ---------- 状态 ---------- */
 const state = {
   view: 'home',
-  teams: { pro: '', con: '', proPlayers: '', conPlayers: '' },
+  teams: { pro: '', con: '', proPlayers: '', conPlayers: '', topic: '' },
   sound: { enabled: true, volume: 0.8 },
   formatId: null,
   segments: [],
@@ -162,10 +162,11 @@ function showToast(msg) {
 
 /* ---------- DOM 引用 ---------- */
 let viewHome, viewTimer, formatCards, editorCard, segList, editorInfo;
-let proName, conName, proPlayers, conPlayers;
+let proName, conName, proPlayers, conPlayers, topicInput;
 let soundToggle, soundState, volSlider, volNum, btnTestRing, btnAddSegment, startBtn;
 let backBtn, btnEditFormat, btnFullscreen, btnPrev, btnPause, btnNext, btnReset;
 let segBadge, segName, segSide, singleArea, dualArea, mainClock, subClockWrap, subLabel, subClock, markText;
+let topicBar, topicText;
 let dualArea2, dualProSide, dualConSide, dualProClock, dualConClock, dualSwitch, dualActiveLabel, dualProTeam, dualConTeam;
 let segStrip, topProName, topConName;
 let editorDialog, dialogSegList, dialogInfo, dialogAdd, dialogApply, dialogCancel, dialogClose;
@@ -184,6 +185,7 @@ function cacheDom() {
   conName = $('#con-name');
   proPlayers = $('#pro-players');
   conPlayers = $('#con-players');
+  topicInput = $('#topic-input');
   soundToggle = $('#sound-toggle');
   soundState = $('#sound-state');
   volSlider = $('#vol-slider');
@@ -201,6 +203,8 @@ function cacheDom() {
   segBadge = $('#seg-badge');
   segName = $('#seg-name');
   segSide = $('#seg-side');
+  topicBar = $('#topic-bar');
+  topicText = $('#topic-text');
   singleArea = $('#single-area');
   dualArea = $('#dual-area');
   mainClock = $('#main-clock');
@@ -496,14 +500,6 @@ function updateSubActive() {
 function updatePauseBtn() {
   btnPause.classList.toggle('running', state.running);
   btnPause.setAttribute('aria-label', state.running ? '暂停' : '继续');
-  /* 同步当前环节胶囊上的暂停图标 */
-  const cur = segStrip.querySelector('.seg-pill.current .pill-pause');
-  if (cur) {
-    cur.innerHTML = state.running ? ICON_PAUSE : ICON_PLAY;
-    cur.classList.toggle('running', state.running);
-    cur.setAttribute('title', state.running ? '暂停该环节' : '继续该环节');
-    cur.setAttribute('aria-label', state.running ? '暂停该环节' : '继续该环节');
-  }
   updateSubActive();
 }
 
@@ -689,36 +685,16 @@ function renderSegStrip() {
     const dotCls = seg.side === '正方' ? 'pro' : seg.side === '反方' ? 'con' : seg.side === '双方' ? 'both' : '';
     const durTxt = (seg.mode === 'up' ? '↑' : '') + fmtCeil(seg.duration) + (seg.dual ? '×2' : '');
     const isCur = i === state.idx;
+    const done = i < state.idx;
 
-    /* 胶囊容器（div），内含主体按钮 + 独立暂停按钮 */
+    /* 纯视觉信息胶囊（无交互）：切换环节仅靠功能键左右箭头 */
     const wrap = document.createElement('div');
-    wrap.className = 'seg-pill' + (isCur ? ' current' : '');
+    wrap.className = 'seg-pill' + (isCur ? ' current' : '') + (done ? ' done' : '');
     wrap.dataset.tone = tone;
     if (isCur) wrap.setAttribute('aria-current', 'true');
-
-    const main = document.createElement('button');
-    main.type = 'button';
-    main.className = 'pill-main';
-    main.setAttribute('title', '切换到该环节');
-    main.innerHTML = '<span class="pill-dot ' + dotCls + '"></span>' +
+    wrap.innerHTML = '<span class="pill-dot ' + dotCls + '"></span>' +
       '<span class="pill-name">' + escHtml(seg.name) + '</span>' +
       '<span class="pill-dur">' + durTxt + '</span>';
-    main.addEventListener('click', function () { gotoSegment(i); });
-
-    const pBtn = document.createElement('button');
-    pBtn.type = 'button';
-    pBtn.className = 'pill-pause' + (isCur && state.running ? ' running' : '');
-    pBtn.innerHTML = (isCur && state.running) ? ICON_PAUSE : ICON_PLAY;
-    pBtn.setAttribute('title', isCur ? (state.running ? '暂停该环节' : '继续该环节') : '切换到该环节（暂停待命）');
-    pBtn.setAttribute('aria-label', isCur ? (state.running ? '暂停该环节' : '继续该环节') : '切换到该环节');
-    pBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (i === state.idx) { togglePause(); }
-      else { gotoSegment(i, { autoStart: false }); }
-    });
-
-    wrap.appendChild(main);
-    wrap.appendChild(pBtn);
     segStrip.appendChild(wrap);
   });
 }
@@ -764,6 +740,9 @@ function renderTimerHeader() {
   topConName.textContent = state.teams.con || '反方';
   dualProTeam.textContent = state.teams.pro || '正方';
   dualConTeam.textContent = state.teams.con || '反方';
+  const topic = (state.teams.topic || '').trim();
+  topicBar.hidden = !topic;
+  topicText.textContent = topic;
   renderSegBadge();
   renderSegStrip();
   updateNavButtons();
@@ -933,6 +912,10 @@ function bindEvents() {
       saveTeams();
     });
   });
+  topicInput.addEventListener('input', function () {
+    state.teams.topic = topicInput.value;
+    saveTeams();
+  });
 
   /* 首页：提示音 */
   soundToggle.addEventListener('change', function () {
@@ -1085,6 +1068,7 @@ function init() {
   conName.value = state.teams.con;
   proPlayers.value = state.teams.proPlayers;
   conPlayers.value = state.teams.conPlayers;
+  topicInput.value = state.teams.topic;
   soundToggle.checked = state.sound.enabled;
   soundState.textContent = state.sound.enabled ? '已开启' : '已关闭';
   volSlider.value = Math.round(state.sound.volume * 100);
