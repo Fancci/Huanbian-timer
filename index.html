@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>环辩计时—一款简单好用的院队计时软件</title>
+<meta name="description" content="环辩计时——纯前端辩论赛计时工具：支持新国辩赛制、自由辩双边计时、自定义环节，手机与电脑浏览器即开即用。">
+<meta name="theme-color" content="#FFF9F3">
+<link rel="icon" href="favicon.jpg" type="image/jpeg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 首页 / 赛前准备 ============ -->
+  <section id="view-home" class="view view-home" aria-labelledby="home-title">
+    <header class="home-header">
+      <div class="brand">
+        <img class="brand-mark" src="favicon.jpg" alt="环辩斋辩论队">
+        <div class="brand-text">
+          <h1 id="home-title">环辩计时</h1>
+          <p class="slogan">清晰计时 · 专注辩论</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="home-main">
+
+      <!-- 1. 队伍介绍 -->
+      <section class="card" aria-labelledby="team-title">
+        <div class="card-head">
+          <h2 id="team-title">队伍介绍</h2>
+          <span class="card-hint">保存后计时台顶部常驻显示</span>
+        </div>
+        <div class="team-grid">
+          <div class="team-box pro">
+            <label class="team-label" for="pro-name">正方队名</label>
+            <input class="team-name" id="pro-name" type="text" maxlength="24" placeholder="例如：华东师范大学">
+            <label class="team-label" for="pro-players">选手名单（每行一位，可选）</label>
+            <textarea class="team-players" id="pro-players" rows="4" placeholder="一辩 姓名&#10;二辩 姓名&#10;三辩 姓名&#10;四辩 姓名"></textarea>
+          </div>
+          <div class="team-box con">
+            <label class="team-label" for="con-name">反方队名</label>
+            <input class="team-name" id="con-name" type="text" maxlength="24" placeholder="例如：复旦大学">
+            <label class="team-label" for="con-players">选手名单（每行一位，可选）</label>
+            <textarea class="team-players" id="con-players" rows="4" placeholder="一辩 姓名&#10;二辩 姓名&#10;三辩 姓名&#10;四辩 姓名"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 赛制选择 -->
+      <section class="card" aria-labelledby="format-title">
+        <div class="card-head">
+          <h2 id="format-title">选择赛制</h2>
+          <span class="card-hint">选后可在下方修改每一环节时长</span>
+        </div>
+        <div class="format-cards" id="format-cards" role="radiogroup" aria-label="赛制模板"></div>
+      </section>
+
+      <!-- 3. 环节预览 / 编辑 -->
+      <section class="card" id="editor-card" aria-labelledby="editor-title" hidden>
+        <div class="card-head">
+          <h2 id="editor-title">赛制环节</h2>
+          <span class="card-hint">点击各项即可修改，自动保存</span>
+        </div>
+        <div class="editor-toolbar">
+          <span class="editor-info" id="editor-info"></span>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-export-format" title="导出当前赛制为 JSON">导出</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-import-format" title="粘贴 JSON 快捷导入赛制">导入</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-segment">＋ 添加环节</button>
+          </div>
+        </div>
+        <div class="seg-list" id="seg-list"></div>
+        <p class="note">提示：时长格式支持 <code>3:00</code> 或 <code>180</code>（秒）；「双边计时」即自由辩——双方各一条独立倒计时。</p>
+      </section>
+
+      <!-- 4. 提示音 -->
+      <section class="card" aria-labelledby="sound-title">
+        <div class="card-head">
+          <h2 id="sound-title">提示音</h2>
+          <span class="card-hint">短铃＝每秒提醒 · 长铃＝到时</span>
+        </div>
+        <div class="sound-row">
+          <label class="switch" title="提示音开关">
+            <input type="checkbox" id="sound-toggle" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-label" id="sound-state">已开启</span>
+          </label>
+          <label class="vol-row" for="vol-slider">
+            <span class="vol-icon" aria-hidden="true">🔊</span>
+            <input type="range" id="vol-slider" min="0" max="100" value="80">
+            <span class="vol-num" id="vol-num">80%</span>
+          </label>
+          <button type="button" class="btn btn-outline" id="btn-test-ring">试听提示音</button>
+        </div>
+      </section>
+
+      <button type="button" class="btn btn-primary btn-start" id="start-btn">
+        进入计时台
+        <svg class="btn-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <footer class="watermark">本计时器由环辩斋出品 · 制作者 Liu.FX · 当前版本 V1.0.0</footer>
+    </main>
+  </section>
+
+  <!-- ============ 计时页 ============ -->
+  <section id="view-timer" class="view view-timer" aria-labelledby="timer-title" hidden>
+    <header class="timer-topbar">
+      <button type="button" class="icon-btn" id="back-btn" title="返回赛前准备" aria-label="返回赛前准备">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="topbar-teams" id="topbar-teams" aria-label="队伍介绍">
+        <span class="team-chip pro"><i aria-hidden="true"></i><span id="top-pro-name">正方</span></span>
+        <span class="vs">vs</span>
+        <span class="team-chip con"><i aria-hidden="true"></i><span id="top-con-name">反方</span></span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="icon-btn" id="btn-stats" title="计时统计" aria-label="查看计时统计">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-edit-format" title="编辑赛制" aria-label="编辑赛制">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 6.5l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btn-fullscreen" title="全屏投影" aria-label="全屏投影">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="timer-main">
+      <!-- 当前环节徽章 -->
+      <div class="seg-badge" id="seg-badge">
+        <span class="seg-badge-name" id="seg-name">—</span>
+        <span class="side-tag" id="seg-side">—</span>
+      </div>
+
+      <!-- 单计时区（质询等普通环节） -->
+      <div class="timer-stage" id="single-area">
+        <div class="clock-wrap" id="clock-wrap">
+          <div class="clock" id="main-clock" role="timer" aria-live="off">00:00</div>
+          <div class="sub-clock" id="sub-clock-wrap" hidden>
+            <span class="sub-label" id="sub-label">接质</span>
+            <span class="sub-num" id="sub-clock">00:00</span>
+          </div>
+        </div>
+        <div class="mark-text" id="mark-text" aria-live="polite"></div>
+      </div>
+
+      <!-- 双边计时区（自由辩） -->
+      <div class="timer-stage dual" id="dual-area" hidden>
+        <div class="dual-side pro" id="dual-side-pro" title="点击切换为正方发言">
+          <span class="dual-tip">点击切换</span>
+          <div class="dual-team" id="dual-pro-team">正方</div>
+          <div class="dual-clock" id="dual-pro-clock">04:00</div>
+        </div>
+        <button type="button" class="dual-switch" id="dual-switch">
+          <span class="dual-switch-label">当前发言</span>
+          <span class="dual-switch-side pro" id="dual-active-label">正方</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5 6 5-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dual-side con" id="dual-side-con" title="点击切换为反方发言">
+          <span class="dual-tip">点击切换</span>
+          <div class="dual-team" id="dual-con-team">反方</div>
+          <div class="dual-clock" id="dual-con-clock">04:00</div>
+        </div>
+      </div>
+
+      <!-- 控制条 -->
+      <div class="controls" aria-label="计时控制">
+        <button type="button" class="ctl" id="btn-prev" title="上一环节" aria-label="上一环节">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14l-9-7 9-7zM5 5v14" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="ctl ctl-big" id="btn-pause" title="暂停 / 继续" aria-label="暂停或继续">
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="ctl" id="btn-next" title="下一环节" aria-label="下一环节">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14l9-7-9-7zM19 5v14" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="ctl" id="btn-reset" title="复位当前环节" aria-label="复位当前环节">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2 6M4 10V4m0 6h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <!-- 环节列表 -->
+      <nav class="seg-strip" id="seg-strip" aria-label="环节列表"></nav>
+    </main>
+  </section>
+</div>
+
+<!-- ============ 赛制编辑弹窗（计时页内） ============ -->
+<dialog class="editor-dialog" id="editor-dialog">
+  <div class="editor-dialog-inner">
+    <div class="dialog-head">
+      <h2 id="dialog-title">编辑赛制</h2>
+      <button type="button" class="icon-btn" id="dialog-close" aria-label="关闭" value="cancel">✕</button>
+    </div>
+    <div class="editor-toolbar">
+      <span class="editor-info" id="dialog-info"></span>
+      <div class="toolbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="dialog-export-format" title="导出当前赛制为 JSON">导出</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="dialog-import-format" title="粘贴 JSON 快捷导入赛制">导入</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="dialog-add-segment">＋ 添加环节</button>
+      </div>
+    </div>
+    <div class="seg-list" id="dialog-seg-list"></div>
+    <p class="note">修改后点击「应用到计时台」；若正在计时，将从当前环节重新开始。</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-outline" id="dialog-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="dialog-apply">应用到计时台</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ 导入赛制弹窗 ============ -->
+<dialog class="editor-dialog" id="import-dialog">
+  <div class="editor-dialog-inner">
+    <div class="dialog-head">
+      <h2>导入赛制</h2>
+      <button type="button" class="icon-btn" id="import-close" aria-label="关闭">✕</button>
+    </div>
+    <p class="note">粘贴之前导出的赛制 JSON，导入后会覆盖当前赛制的所有环节。</p>
+    <textarea id="import-textarea" class="import-textarea" rows="8" spellcheck="false"
+      placeholder='[{"name":"正方立论","side":"正方","duration":180,"mode":"down","warnAt":15,"bellAt":10,"bell":true,"dual":false,"sub":false}]'></textarea>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-outline" id="import-cancel">取消</button>
+      <button type="button" class="btn btn-primary" id="import-apply">导入并应用</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ 计时统计弹窗 ============ -->
+<dialog class="editor-dialog stats-dialog" id="stats-dialog">
+  <div class="editor-dialog-inner">
+    <div class="dialog-head">
+      <h2>计时统计</h2>
+      <button type="button" class="icon-btn" id="stats-close" aria-label="关闭">✕</button>
+    </div>
+    <div id="stats-body"></div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-outline" id="stats-clear">清空统计</button>
+      <button type="button" class="btn btn-primary" id="stats-close2">关闭</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="formats.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
