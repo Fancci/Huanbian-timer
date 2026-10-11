@@ -66,7 +66,13 @@ function beep(freq, dur, type, vol, delay) {
   osc.stop(t0 + dur + 0.05);
 }
 
-/* 短铃：高频短促两声（每秒提醒） */
+/* 提示音①：单声短音（剩 30 秒提示，只响一次） */
+function ringOnce() {
+  if (!state.sound.enabled) return;
+  beep(1046, 0.16, 'sine', state.sound.volume, 0);
+}
+
+/* 提示音②：双声短铃（剩 10 秒提示，只响一次） */
 function shortRing() {
   if (!state.sound.enabled) return;
   const v = state.sound.volume;
@@ -74,22 +80,32 @@ function shortRing() {
   beep(1318, 0.16, 'sine', v, 0.15);
 }
 
-/* 长铃：低频长鸣一声（到时） */
-function longRing() {
+/* 提示音③：到时铃 —— 三短音为一组，连播两遍（共 6 声） */
+function endRing() {
   if (!state.sound.enabled) return;
   const v = state.sound.volume;
-  beep(523, 0.5, 'sine', v, 0);
-  beep(392, 0.55, 'sine', v, 0.55);
+  for (let g = 0; g < 2; g++) {
+    const base = g * 0.72;
+    beep(880, 0.1, 'sine', v, base);
+    beep(880, 0.1, 'sine', v, base + 0.16);
+    beep(880, 0.1, 'sine', v, base + 0.32);
+  }
 }
 
-/* 试音：短铃 + 长铃（忽略开关，方便测音量） */
+/* 试音：依次播放「剩30秒提示」→「剩10秒提示」→「到时铃」（忽略开关，方便测音量） */
 function testRing() {
   ensureCtx();
   const v = state.sound.volume;
-  beep(880, 0.1, 'sine', v, 0);
-  beep(1318, 0.16, 'sine', v, 0.15);
-  beep(523, 0.5, 'sine', v, 0.7);
-  beep(392, 0.55, 'sine', v, 1.25);
+  beep(1046, 0.16, 'sine', v, 0);        /* 剩 30 秒：单声 */
+  beep(880, 0.1, 'sine', v, 0.55);       /* 剩 10 秒：双声 */
+  beep(1318, 0.16, 'sine', v, 0.7);
+  /* 到时：三短音 ×2 */
+  for (let g = 0; g < 2; g++) {
+    const base = 1.3 + g * 0.72;
+    beep(880, 0.1, 'sine', v, base);
+    beep(880, 0.1, 'sine', v, base + 0.16);
+    beep(880, 0.1, 'sine', v, base + 0.32);
+  }
 }
 
 function vibrate() {
@@ -163,13 +179,13 @@ function showToast(msg) {
 /* ---------- DOM 引用 ---------- */
 let viewHome, viewTimer, formatCards, editorCard, segList, editorInfo;
 let proName, conName, proPlayers, conPlayers, topicInput;
-let soundToggle, soundState, volSlider, volNum, btnTestRing, btnAddSegment, startBtn;
+let soundToggle, soundState, volSlider, volNum, btnTestRing, btnAddSegment, btnAddIntermission, startBtn;
 let backBtn, btnEditFormat, btnFullscreen, btnPrev, btnPause, btnNext, btnReset;
 let segBadge, segName, segSide, singleArea, dualArea, mainClock, subClockWrap, subLabel, subClock, markText;
 let topicBar, topicText;
 let dualArea2, dualProSide, dualConSide, dualProClock, dualConClock, dualSwitch, dualActiveLabel, dualProTeam, dualConTeam;
 let segStrip, topProName, topConName;
-let editorDialog, dialogSegList, dialogInfo, dialogAdd, dialogApply, dialogCancel, dialogClose;
+let editorDialog, dialogSegList, dialogInfo, dialogAdd, dialogAddIntermission, dialogApply, dialogCancel, dialogClose;
 let btnExport, btnImport, dialogExport, dialogImport, btnStats;
 let importDialog, importTextarea, importClose, importCancel, importApply;
 let statsDialog, statsBody, statsClose, statsClear, statsClose2;
@@ -192,6 +208,7 @@ function cacheDom() {
   volNum = $('#vol-num');
   btnTestRing = $('#btn-test-ring');
   btnAddSegment = $('#btn-add-segment');
+  btnAddIntermission = $('#btn-add-intermission');
   startBtn = $('#start-btn');
   backBtn = $('#back-btn');
   btnEditFormat = $('#btn-edit-format');
@@ -227,6 +244,7 @@ function cacheDom() {
   dialogSegList = $('#dialog-seg-list');
   dialogInfo = $('#dialog-info');
   dialogAdd = $('#dialog-add-segment');
+  dialogAddIntermission = $('#dialog-add-intermission');
   dialogApply = $('#dialog-apply');
   dialogCancel = $('#dialog-cancel');
   dialogClose = $('#dialog-close');
@@ -315,8 +333,22 @@ const SIDE_OPTIONS = [
 function newSegment() {
   return {
     name: '新环节', side: '正方', duration: 120, mode: 'down',
-    warnAt: 15, bellAt: 10, bell: true, dual: false, sub: false, marks: [],
+    notifyAt: 30, bellAt: 10, bell: true, dual: false, sub: false, marks: [],
   };
+}
+
+/* 中场暂停：一键添加的预配置环节（无发言方、倒计时、响铃） */
+function intermissionSegment() {
+  return {
+    name: '中场暂停', side: '', duration: 300, mode: 'down',
+    notifyAt: 30, bellAt: 10, bell: true, dual: false, sub: false, marks: [],
+  };
+}
+
+/* 安全解析整数（空/非法回退默认值，0 表示禁用） */
+function parseIntOr(val, def) {
+  const n = parseInt(val, 10);
+  return isNaN(n) ? def : Math.max(0, n);
 }
 
 function segRowHtml(seg, i) {
@@ -326,6 +358,8 @@ function segRowHtml(seg, i) {
   const modeOpts =
     '<option value="down"' + (seg.mode === 'down' ? ' selected' : '') + '>倒计时</option>' +
     '<option value="up"' + (seg.mode === 'up' ? ' selected' : '') + '>正计时</option>';
+  const notifyAt = (typeof seg.notifyAt === 'number') ? seg.notifyAt : 30;
+  const bellAt = (typeof seg.bellAt === 'number') ? seg.bellAt : 10;
   return (
     '<div class="seg-row" data-idx="' + i + '">' +
       '<div class="seg-field"><span>环节名</span>' +
@@ -336,14 +370,20 @@ function segRowHtml(seg, i) {
         '<input class="seg-input seg-dur" type="text" value="' + fmtCeil(seg.duration) + '" placeholder="3:00"></div>' +
       '<div class="seg-field"><span>模式</span>' +
         '<select class="seg-select seg-mode">' + modeOpts + '</select></div>' +
-      '<div class="seg-field"><span>警示秒</span>' +
-        '<input class="seg-input seg-warn" type="number" min="0" max="600" value="' + seg.warnAt + '"></div>' +
+      '<div class="seg-field"><span>提示① · 变色</span>' +
+        '<input class="seg-input seg-notify" type="number" min="0" max="600" value="' + notifyAt + '" title="剩余该秒数时数字变橙并响一声单音（0 = 不提示也不变色）"></div>' +
+      '<div class="seg-field"><span>提示②</span>' +
+        '<input class="seg-input seg-bellat" type="number" min="0" max="600" value="' + bellAt + '" title="剩余该秒数时响一声双音（0 = 不提示）"></div>' +
       '<div class="seg-field seg-checks">' +
         '<label class="seg-chk"><input type="checkbox" class="seg-bell"' + (seg.bell ? ' checked' : '') + '> 响铃</label>' +
         '<label class="seg-chk"><input type="checkbox" class="seg-sub"' + (seg.sub ? ' checked' : '') + '> 副计时</label>' +
         '<label class="seg-chk"><input type="checkbox" class="seg-dual"' + (seg.dual ? ' checked' : '') + '> 双边</label>' +
       '</div>' +
-      '<button type="button" class="btn-del seg-del" title="删除环节" aria-label="删除环节">✕</button>' +
+      '<div class="seg-row-ops">' +
+        '<button type="button" class="btn-move seg-up" title="上移该环节" aria-label="上移">↑</button>' +
+        '<button type="button" class="btn-move seg-down" title="下移该环节" aria-label="下移">↓</button>' +
+        '<button type="button" class="btn-del seg-del" title="删除环节" aria-label="删除环节">✕</button>' +
+      '</div>' +
     '</div>'
   );
 }
@@ -373,8 +413,8 @@ function collectSegments(container) {
       side: row.querySelector('.seg-side').value,
       duration: (isNaN(dur) || dur < 1) ? 60 : dur,
       mode: row.querySelector('.seg-mode').value,
-      warnAt: Math.max(0, parseInt(row.querySelector('.seg-warn').value, 10) || 0),
-      bellAt: 10,
+      notifyAt: parseIntOr(row.querySelector('.seg-notify').value, 30),
+      bellAt: parseIntOr(row.querySelector('.seg-bellat').value, 10),
       bell: row.querySelector('.seg-bell').checked,
       sub: row.querySelector('.seg-sub').checked,
       dual: row.querySelector('.seg-dual').checked,
@@ -419,7 +459,9 @@ function displayOf(seg, t) {
 function stateClassOf(seg, t) {
   const rem = seg.duration - t;
   if (rem <= 0) return 'danger';
-  if (rem <= seg.warnAt) return 'warn';
+  /* 变色点与「提示①」（notifyAt）绑定：提示① 响铃的同一时刻数字变橙 */
+  const warnSec = (typeof seg.notifyAt === 'number') ? seg.notifyAt : 30;
+  if (warnSec > 0 && rem <= warnSec) return 'warn';
   return '';
 }
 
@@ -545,10 +587,19 @@ function tickSingle(seg, now) {
   /* 副计时显示 */
   subClock.textContent = fmtFloor(state.subT);
 
-  /* 响铃（倒计时模式下按剩余秒触发） */
+  /* 提示音：跨过提示点各响一次（不再每秒持续响） */
   if (seg.bell) {
-    if (intRem <= seg.bellAt && intRem > 0 && intRem !== state.lastSec) shortRing();
-    if (intRem <= 0 && state.lastSec !== null && state.lastSec > 0) { longRing(); vibrate(); }
+    const prev = state.lastSec;
+    if (prev !== null && prev > 0) {
+      const notifySec = (typeof seg.notifyAt === 'number') ? seg.notifyAt : 30;
+      const bellSec = (typeof seg.bellAt === 'number') ? seg.bellAt : 10;
+      /* 提示①（notifyAt，默认剩 30 秒）：单声，只响一次 */
+      if (notifySec > 0 && notifySec !== bellSec && prev > notifySec && intRem <= notifySec && intRem > 0) ringOnce();
+      /* 提示②（bellAt，默认剩 10 秒）：双声，只响一次 */
+      if (bellSec > 0 && prev > bellSec && intRem <= bellSec && intRem > 0) shortRing();
+      /* 到时：三短音 ×2 + 振动，只响一次 */
+      if (intRem <= 0) { endRing(); vibrate(); }
+    }
   }
   state.lastSec = intRem;
 
@@ -580,8 +631,15 @@ function tickDual(seg, now) {
       el.textContent = rem > 0 ? fmtCeil(rem) : fmtOvertime(-rem);
       setClockClass(el, stateClassOf(seg, t));
       if (seg.bell) {
-        if (intRem <= seg.bellAt && intRem > 0 && intRem !== state.dual[key]) shortRing();
-        if (intRem <= 0 && state.dual[key] !== null && state.dual[key] > 0) { longRing(); vibrate(); }
+        /* 各提示点只响一次（跨过阈值触发） */
+        const prev = state.dual[key];
+        if (prev !== null && prev > 0) {
+          const notifySec = (typeof seg.notifyAt === 'number') ? seg.notifyAt : 30;
+          const bellSec = (typeof seg.bellAt === 'number') ? seg.bellAt : 10;
+          if (notifySec > 0 && notifySec !== bellSec && prev > notifySec && intRem <= notifySec && intRem > 0) ringOnce();
+          if (bellSec > 0 && prev > bellSec && intRem <= bellSec && intRem > 0) shortRing();
+          if (intRem <= 0) { endRing(); vibrate(); }
+        }
         state.dual[key] = intRem;
       }
     });
@@ -789,7 +847,7 @@ function normalizeImportedSegment(raw) {
     side: validSide.indexOf(raw.side) >= 0 ? raw.side : '正方',
     duration: (typeof raw.duration === 'number' && raw.duration > 0) ? Math.round(raw.duration) : 60,
     mode: raw.mode === 'up' ? 'up' : 'down',
-    warnAt: (typeof raw.warnAt === 'number' && raw.warnAt >= 0) ? Math.round(raw.warnAt) : 15,
+    notifyAt: (typeof raw.notifyAt === 'number' && raw.notifyAt >= 0) ? Math.round(raw.notifyAt) : 30,
     bellAt: (typeof raw.bellAt === 'number' && raw.bellAt >= 0) ? Math.round(raw.bellAt) : 10,
     bell: raw.bell !== false,
     sub: !!raw.sub,
@@ -935,21 +993,44 @@ function bindEvents() {
     state.segments.push(newSegment());
     renderSegList(segList, state.segments, homeEditorOnChange);
     updateEditorInfo(editorInfo, state.segments);
+    homeEditorOnChange();
     const rows = segList.querySelectorAll('.seg-row');
     if (rows.length) rows[rows.length - 1].querySelector('.seg-name').focus();
+  });
+  btnAddIntermission.addEventListener('click', function () {
+    state.segments.push(intermissionSegment());
+    renderSegList(segList, state.segments, homeEditorOnChange);
+    updateEditorInfo(editorInfo, state.segments);
+    homeEditorOnChange();
+    showToast('已添加「中场暂停」（5 分钟），可用 ↑ ↓ 调整位置');
   });
   segList.addEventListener('change', function (e) {
     if (e.target.closest('.seg-row')) { if (segList._onChange) segList._onChange(); }
   });
   segList.addEventListener('click', function (e) {
-    const del = e.target.closest('.seg-del');
-    if (!del) return;
-    const row = del.closest('.seg-row');
+    const row = e.target.closest('.seg-row');
     if (!row) return;
-    state.segments.splice(parseInt(row.dataset.idx, 10), 1);
+    const i = parseInt(row.dataset.idx, 10);
+    /* 上移 / 下移（用于把中场暂停等环节排到任意位置） */
+    const up = e.target.closest('.seg-up');
+    const down = e.target.closest('.seg-down');
+    if (up || down) {
+      const j = i + (up ? -1 : 1);
+      if (j < 0 || j >= state.segments.length) return;
+      const arr = collectSegments(segList);
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      state.segments = arr;
+      renderSegList(segList, state.segments, homeEditorOnChange);
+      updateEditorInfo(editorInfo, state.segments);
+      saveFormatSegments(state.formatId, state.segments);
+      return;
+    }
+    /* 删除 */
+    if (!e.target.closest('.seg-del')) return;
+    state.segments.splice(i, 1);
     renderSegList(segList, state.segments, homeEditorOnChange);
     updateEditorInfo(editorInfo, state.segments);
-    if (segList._onChange) segList._onChange();
+    homeEditorOnChange();
   });
 
   /* 开始 */
@@ -1003,16 +1084,36 @@ function bindEvents() {
     const rows = dialogSegList.querySelectorAll('.seg-row');
     if (rows.length) rows[rows.length - 1].querySelector('.seg-name').focus();
   });
+  dialogAddIntermission.addEventListener('click', function () {
+    const arr = collectSegments(dialogSegList);
+    arr.push(intermissionSegment());
+    renderSegList(dialogSegList, arr, null);
+    updateEditorInfo(dialogInfo, arr);
+    showToast('已添加「中场暂停」（5 分钟），可用 ↑ ↓ 调整位置');
+  });
   dialogSegList.addEventListener('change', function () {
     updateEditorInfo(dialogInfo, collectSegments(dialogSegList));
   });
   dialogSegList.addEventListener('click', function (e) {
-    const del = e.target.closest('.seg-del');
-    if (!del) return;
-    const row = del.closest('.seg-row');
+    const row = e.target.closest('.seg-row');
     if (!row) return;
+    const i = parseInt(row.dataset.idx, 10);
+    /* 上移 / 下移 */
+    const up = e.target.closest('.seg-up');
+    const down = e.target.closest('.seg-down');
+    if (up || down) {
+      const arr = collectSegments(dialogSegList);
+      const j = i + (up ? -1 : 1);
+      if (j < 0 || j >= arr.length) return;
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      renderSegList(dialogSegList, arr, null);
+      updateEditorInfo(dialogInfo, arr);
+      return;
+    }
+    /* 删除 */
+    if (!e.target.closest('.seg-del')) return;
     const arr = collectSegments(dialogSegList);
-    arr.splice(parseInt(row.dataset.idx, 10), 1);
+    arr.splice(i, 1);
     renderSegList(dialogSegList, arr, null);
     updateEditorInfo(dialogInfo, arr);
   });

@@ -72,6 +72,7 @@
           <div class="toolbar-actions">
             <button type="button" class="btn btn-ghost btn-sm" id="btn-export-format" title="导出当前赛制为 JSON">导出</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-import-format" title="粘贴 JSON 快捷导入赛制">导入</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-add-intermission" title="添加一个中场暂停环节（5 分钟倒计时，可编辑时长与位置）">＋ 中场暂停</button>
             <button type="button" class="btn btn-ghost btn-sm" id="btn-add-segment">＋ 添加环节</button>
           </div>
         </div>
@@ -211,6 +212,7 @@
       <div class="toolbar-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="dialog-export-format" title="导出当前赛制为 JSON">导出</button>
         <button type="button" class="btn btn-ghost btn-sm" id="dialog-import-format" title="粘贴 JSON 快捷导入赛制">导入</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="dialog-add-intermission" title="添加一个中场暂停环节（5 分钟倒计时）">＋ 中场暂停</button>
         <button type="button" class="btn btn-ghost btn-sm" id="dialog-add-segment">＋ 添加环节</button>
       </div>
     </div>
@@ -232,7 +234,7 @@
     </div>
     <p class="note">粘贴之前导出的赛制 JSON，导入后会覆盖当前赛制的所有环节。</p>
     <textarea id="import-textarea" class="import-textarea" rows="8" spellcheck="false"
-      placeholder='[{"name":"正方立论","side":"正方","duration":180,"mode":"down","warnAt":15,"bellAt":10,"bell":true,"dual":false,"sub":false}]'></textarea>
+      placeholder='[{"name":"正方立论","side":"正方","duration":180,"mode":"down","notifyAt":30,"bellAt":10,"bell":true,"dual":false,"sub":false}]'></textarea>
     <div class="dialog-actions">
       <button type="button" class="btn btn-outline" id="import-cancel">取消</button>
       <button type="button" class="btn btn-primary" id="import-apply">导入并应用</button>
